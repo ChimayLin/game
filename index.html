@@ -1,0 +1,2131 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>10 人禮物分配小遊戲</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: #131a2e;
+        --panel-2: #1b2540;
+        --border: rgba(255, 255, 255, 0.1);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #f59e0b;
+        --accent-2: #ec4899;
+        --ok: #10b981;
+        --danger: #ef4444;
+        --info: #38bdf8;
+        --radius: 14px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family:
+          "Inter",
+          "Noto Sans TC",
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background:
+          radial-gradient(circle at 15% 10%, rgba(245, 158, 11, 0.12), transparent 35%),
+          radial-gradient(circle at 85% 90%, rgba(236, 72, 153, 0.12), transparent 40%),
+          var(--bg);
+        color: var(--text);
+        padding: 20px;
+      }
+
+      .app {
+        max-width: 1120px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px 18px;
+      }
+
+      .title-wrap h1 {
+        margin: 0;
+        font-size: 1.25rem;
+        letter-spacing: 0.02em;
+      }
+
+      .title-wrap p {
+        margin: 4px 0 0;
+        font-size: 0.84rem;
+        color: var(--muted);
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .tabs {
+        display: flex;
+        background: var(--bg);
+        padding: 4px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        gap: 4px;
+      }
+
+      button {
+        font: inherit;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: var(--panel-2);
+        color: var(--text);
+        padding: 8px 13px;
+        border-radius: 9px;
+        font-size: 0.87rem;
+        transition:
+          transform 0.12s ease,
+          background 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      button:hover:not(:disabled) {
+        background: #253358;
+        border-color: rgba(255, 255, 255, 0.25);
+      }
+
+      button:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+
+      button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .tab-btn {
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        padding: 7px 12px;
+      }
+
+      .tab-btn.active {
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        color: #fff;
+        font-weight: 600;
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, var(--accent), #d97706);
+        border: none;
+        color: #111827;
+        font-weight: 700;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: linear-gradient(135deg, #fbbf24, var(--accent));
+      }
+
+      .btn-live {
+        background: linear-gradient(135deg, #0ea5e9, #6366f1);
+        border: none;
+        color: #fff;
+        font-weight: 600;
+      }
+
+      .btn-live:hover:not(:disabled) {
+        background: linear-gradient(135deg, #38bdf8, #818cf8);
+      }
+
+      .btn-danger {
+        background: rgba(239, 68, 68, 0.18);
+        border-color: rgba(239, 68, 68, 0.4);
+        color: #fca5a5;
+      }
+
+      /* Multiplayer Bar */
+      .room-bar {
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(99, 102, 241, 0.14));
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        border-radius: var(--radius);
+        padding: 10px 16px;
+        font-size: 0.88rem;
+      }
+
+      .room-bar.visible {
+        display: flex;
+      }
+
+      .room-info {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 8px var(--ok);
+        display: inline-block;
+      }
+
+      .dot.connecting {
+        background: var(--accent);
+        box-shadow: 0 0 8px var(--accent);
+      }
+
+      .dot.error {
+        background: var(--danger);
+        box-shadow: 0 0 8px var(--danger);
+      }
+
+      .room-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        background: rgba(0, 0, 0, 0.35);
+        padding: 3px 8px;
+        border-radius: 6px;
+        color: #7dd3fc;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+
+      .toggle-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.83rem;
+        color: #cbd5e1;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .status-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 12px 18px;
+      }
+
+      .turn-banner {
+        font-size: 1rem;
+        font-weight: 600;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        background: rgba(245, 158, 11, 0.18);
+        color: #fcd34d;
+        border: 1px solid rgba(245, 158, 11, 0.35);
+      }
+
+      .badge.steal {
+        background: rgba(236, 72, 153, 0.2);
+        color: #f9a8d4;
+        border-color: rgba(236, 72, 153, 0.45);
+      }
+
+      .badge.done {
+        background: rgba(16, 185, 129, 0.2);
+        color: #6ee7b7;
+        border-color: rgba(16, 185, 129, 0.45);
+      }
+
+      .badge.yours {
+        background: rgba(56, 189, 248, 0.22);
+        color: #7dd3fc;
+        border-color: rgba(56, 189, 248, 0.5);
+      }
+
+      .progress-text {
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+
+      .main-grid {
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+
+      @media (max-width: 840px) {
+        .main-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+      }
+
+      .panel-title {
+        font-size: 0.88rem;
+        color: var(--muted);
+        margin: 0 0 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* People list */
+      .people-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .person-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--panel-2);
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition:
+          border-color 0.15s,
+          background 0.15s,
+          transform 0.12s;
+      }
+
+      .person-item:hover {
+        border-color: rgba(255, 255, 255, 0.2);
+      }
+
+      .person-item.active {
+        border-color: var(--accent);
+        background: rgba(245, 158, 11, 0.14);
+        box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+      }
+
+      .person-item.me {
+        border-color: var(--info);
+      }
+
+      .person-item.assigned {
+        opacity: 0.88;
+      }
+
+      .person-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .person-name {
+        font-weight: 600;
+        font-size: 0.92rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .seat-tag {
+        font-size: 0.7rem;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.2);
+        color: #7dd3fc;
+        flex-shrink: 0;
+      }
+
+      .seat-tag.taken {
+        background: rgba(148, 163, 184, 0.18);
+        color: #cbd5e1;
+      }
+
+      .person-gift {
+        font-size: 0.8rem;
+        color: var(--ok);
+        text-align: right;
+        max-width: 115px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex-shrink: 0;
+      }
+
+      .person-gift.empty {
+        color: var(--muted);
+      }
+
+      /* Gift Box Grid */
+      .boxes-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+        gap: 14px;
+      }
+
+      .gift-card {
+        perspective: 900px;
+        height: 155px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .gift-card.disabled {
+        cursor: default;
+      }
+
+      .gift-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        transform-style: preserve-3d;
+      }
+
+      .gift-card.flipped .gift-inner {
+        transform: rotateY(180deg);
+      }
+
+      .gift-face {
+        position: absolute;
+        inset: 0;
+        backface-visibility: hidden;
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        text-align: center;
+        border: 1px solid var(--border);
+      }
+
+      .gift-front {
+        background: linear-gradient(160deg, #243256, #161f38);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+        transition:
+          transform 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      .gift-card:not(.flipped):not(.disabled):hover .gift-front {
+        border-color: var(--accent);
+        transform: translateY(-4px);
+      }
+
+      .gift-emoji {
+        font-size: 2.3rem;
+        margin-bottom: 6px;
+      }
+
+      .gift-num {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #cbd5e1;
+      }
+
+      .gift-back {
+        transform: rotateY(180deg);
+        background: linear-gradient(160deg, #1d2d44, #132033);
+        border-color: rgba(16, 185, 129, 0.45);
+        justify-content: space-between;
+      }
+
+      .gift-card.stealable .gift-back {
+        border-color: rgba(236, 72, 153, 0.65);
+        box-shadow: 0 0 16px rgba(236, 72, 153, 0.22);
+      }
+
+      .gift-card.stealable:hover .gift-back {
+        border-color: #f472b6;
+        background: linear-gradient(160deg, #321f3a, #1d1830);
+      }
+
+      .gift-owner {
+        font-size: 0.78rem;
+        color: #93c5fd;
+        background: rgba(59, 130, 246, 0.15);
+        padding: 3px 8px;
+        border-radius: 999px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .gift-title {
+        font-size: 0.98rem;
+        font-weight: 700;
+        color: #fef08a;
+        line-height: 1.3;
+        word-break: break-word;
+      }
+
+      .gift-meta {
+        font-size: 0.73rem;
+        color: var(--muted);
+      }
+
+      .gift-meta.can-steal {
+        color: #f472b6;
+        font-weight: 600;
+      }
+
+      /* Amidakuji */
+      .amidakuji-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .amidakuji-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .amidakuji-hint {
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+
+      .canvas-container {
+        width: 100%;
+        overflow-x: auto;
+        background: #0d1426;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+      }
+
+      #amidakujiCanvas {
+        display: block;
+        margin: 0 auto;
+        cursor: pointer;
+      }
+
+      /* Results Footer */
+      .results-panel {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .log-line {
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+
+      /* Modal */
+      dialog {
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 16px;
+        padding: 20px;
+        width: min(640px, 94vw);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      }
+
+      dialog::backdrop {
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(4px);
+      }
+
+      .modal-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin: 14px 0;
+      }
+
+      @media (max-width: 600px) {
+        .modal-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      label.field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      textarea,
+      input[type="text"] {
+        width: 100%;
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px;
+        font: inherit;
+        font-size: 0.9rem;
+      }
+
+      textarea {
+        height: 220px;
+        line-height: 1.5;
+        resize: vertical;
+      }
+
+      .modal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .qr-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        margin: 14px 0;
+      }
+
+      .qr-box img {
+        background: #fff;
+        padding: 10px;
+        border-radius: 12px;
+        width: 190px;
+        height: 190px;
+      }
+
+      .share-row {
+        display: flex;
+        gap: 8px;
+        width: 100%;
+      }
+
+      .share-row input {
+        flex: 1;
+        font-size: 0.83rem;
+      }
+
+      .host-only-hidden {
+        display: none !important;
+      }
+
+      #confettiCanvas {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 999;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="confettiCanvas"></canvas>
+
+    <div class="app">
+      <header>
+        <div class="title-wrap">
+          <h1>🎁 禮物分配小遊戲</h1>
+          <p>盲盒翻牌・白象搶禮・鬼腳圖｜支援 GitHub Pages 多人即時連線</p>
+        </div>
+
+        <div class="toolbar">
+          <div class="tabs" role="tablist" id="modeTabs">
+            <button class="tab-btn active" data-mode="blindbox">盲盒翻牌</button>
+            <button class="tab-btn" data-mode="steal">白象搶禮</button>
+            <button class="tab-btn" data-mode="amidakuji">互動鬼腳圖</button>
+          </div>
+          <button id="btnHostRoom" class="btn-live">🌐 開啟多人房</button>
+          <button id="btnSettings" class="host-only">⚙️ 編輯名單</button>
+          <button id="btnUndo" class="host-only" disabled>↩️ 復原</button>
+          <button id="btnReset" class="host-only">🔄 重新洗牌</button>
+          <button id="btnMute">🔊 音效開</button>
+        </div>
+      </header>
+
+      <div class="room-bar" id="roomBar">
+        <div class="room-info">
+          <span class="dot" id="roomDot"></span>
+          <span id="roomStatusText">連線中…</span>
+          <span class="room-code" id="roomCodeText"></span>
+          <span id="roomPeerCount" style="color: #cbd5e1; font-size: 0.83rem"></span>
+        </div>
+        <div class="toolbar">
+          <label class="toggle-label host-only" id="strictTurnWrap">
+            <input type="checkbox" id="chkStrictTurn" checked />
+            僅限輪到本人點擊
+          </label>
+          <button id="btnShowInvite" class="host-only">📱 邀請連結 / QR</button>
+          <button id="btnLeaveRoom" class="btn-danger">離開房間</button>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <div class="turn-banner" id="turnBanner"></div>
+        <div class="progress-text" id="progressText"></div>
+      </div>
+
+      <div class="main-grid">
+        <aside class="panel">
+          <div class="panel-title">
+            <span id="peopleHint">參與者（點擊可指定誰先抽）</span>
+            <span id="peopleCount"></span>
+          </div>
+          <div class="people-list" id="peopleList"></div>
+        </aside>
+
+        <main class="panel" id="stagePanel"></main>
+      </div>
+
+      <footer class="panel results-panel">
+        <div class="log-line" id="lastLog">準備就緒，點選禮物盒開始分配！</div>
+        <div class="toolbar">
+          <button id="btnShareConfig" class="host-only">🔗 分享名單網址</button>
+          <button id="btnCopy" class="btn-primary">📋 複製分配結果</button>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Settings Modal -->
+    <dialog id="settingsModal">
+      <h2 style="margin: 0 0 6px; font-size: 1.1rem">編輯人員與禮物（每行一筆）</h2>
+      <p style="margin: 0; font-size: 0.83rem; color: var(--muted)">
+        人數與禮物數必須相同（預設 10 筆，也可自由增減）。儲存後會自動重新洗牌並同步給房間成員。
+      </p>
+      <div class="modal-grid">
+        <label class="field">
+          人員名單
+          <textarea id="inputPeople"></textarea>
+        </label>
+        <label class="field">
+          禮物清單
+          <textarea id="inputGifts"></textarea>
+        </label>
+      </div>
+      <div id="modalError" style="color: var(--danger); font-size: 0.84rem; min-height: 20px"></div>
+      <div class="modal-actions">
+        <button id="btnLoadDefault">恢復預設 10 組</button>
+        <button id="btnCloseModal">取消</button>
+        <button id="btnSaveSettings" class="btn-primary">儲存並套用</button>
+      </div>
+    </dialog>
+
+    <!-- Invite / QR Modal -->
+    <dialog id="inviteModal">
+      <h2 style="margin: 0 0 6px; font-size: 1.1rem">📱 邀請大家加入房間</h2>
+      <p style="margin: 0; font-size: 0.83rem; color: var(--muted)">
+        把網址貼到群組或掃描 QR Code，大家打開後點擊自己的名字即可即時參與抽禮（未開禮物已自動防窺加密，開開發者工具也看不到）。
+      </p>
+      <div class="qr-box">
+        <img id="qrImg" alt="房間 QR Code" />
+        <div class="share-row">
+          <input type="text" id="inviteUrlInput" readonly />
+          <button id="btnCopyInvite" class="btn-primary">複製連結</button>
+        </div>
+        <span style="font-size: 0.78rem; color: var(--muted)">
+          ⚠️ 多人連線以主持人的瀏覽器為伺服器，活動期間請保持此分頁開啟。
+        </span>
+      </div>
+      <div class="modal-actions">
+        <button id="btnCloseInvite">關閉</button>
+      </div>
+    </dialog>
+
+    <script>
+      const DEFAULT_PEOPLE = [
+        "小明",
+        "小美",
+        "阿傑",
+        "琪琪",
+        "大雄",
+        "靜香",
+        "胖虎",
+        "小夫",
+        "凱文",
+        "艾莉",
+      ];
+
+      const DEFAULT_GIFTS = [
+        "藍牙耳機",
+        "星巴克 500 元禮券",
+        "香氛蠟燭禮盒",
+        "極簡保溫杯",
+        "威秀電影票兩張",
+        "快充行動電源",
+        "手工曲奇餅乾",
+        "無線滑鼠",
+        "冬季暖手寶",
+        "神秘頭獎盲袋",
+      ];
+
+      const STORAGE_KEY = "gift_game_config_v1";
+      const MAX_STEALS = 2;
+      const PEER_PREFIX = "giftgame-room-";
+
+      // Audio synthesizer
+      const AudioFX = (() => {
+        let ctx = null;
+        let muted = false;
+
+        function ensureCtx() {
+          if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+          if (ctx.state === "suspended") ctx.resume();
+        }
+
+        function tone(freq, duration, type = "triangle", gainVal = 0.12, delay = 0) {
+          if (muted) return;
+          try {
+            ensureCtx();
+            const t = ctx.currentTime + delay;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(gainVal, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + duration);
+          } catch {}
+        }
+
+        return {
+          toggleMute() {
+            muted = !muted;
+            return muted;
+          },
+          reveal() {
+            tone(523.25, 0.12, "triangle", 0.12, 0);
+            tone(659.25, 0.14, "triangle", 0.12, 0.08);
+            tone(783.99, 0.22, "sine", 0.14, 0.16);
+          },
+          steal() {
+            tone(440, 0.1, "sawtooth", 0.08, 0);
+            tone(330, 0.12, "sawtooth", 0.08, 0.08);
+            tone(587.33, 0.2, "triangle", 0.12, 0.16);
+          },
+          tick() {
+            tone(680, 0.04, "sine", 0.06, 0);
+          },
+          finish() {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+              tone(f, 0.25, "triangle", 0.13, i * 0.09),
+            );
+          },
+        };
+      })();
+
+      // Confetti
+      const Confetti = (() => {
+        const canvas = document.getElementById("confettiCanvas");
+        const ctx = canvas.getContext("2d");
+        let particles = [];
+        let rafId = null;
+
+        function resize() {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", resize);
+        resize();
+
+        function loop() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          particles = particles.filter((p) => p.life > 0);
+          for (const p of particles) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.22;
+            p.rot += p.vrot;
+            p.life -= 1;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.globalAlpha = Math.min(1, p.life / 25);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          }
+          if (particles.length > 0) {
+            rafId = requestAnimationFrame(loop);
+          } else {
+            rafId = null;
+          }
+        }
+
+        return {
+          burst(x = window.innerWidth / 2, y = window.innerHeight * 0.35, count = 42) {
+            const colors = ["#f59e0b", "#ec4899", "#10b981", "#38bdf8", "#fde047"];
+            for (let i = 0; i < count; i++) {
+              const angle = Math.random() * Math.PI * 2;
+              const speed = 3 + Math.random() * 7;
+              particles.push({
+                x,
+                y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 4,
+                size: 6 + Math.random() * 6,
+                rot: Math.random() * Math.PI,
+                vrot: (Math.random() - 0.5) * 0.25,
+                color: colors[i % colors.length],
+                life: 45 + Math.random() * 35,
+              });
+            }
+            if (!rafId) loop();
+          },
+        };
+      })();
+
+      function shuffle(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      // UTF-8 safe Base64 for URL #cfg
+      function encodeConfigToHash(cfg) {
+        const bytes = new TextEncoder().encode(JSON.stringify(cfg));
+        let bin = "";
+        bytes.forEach((b) => (bin += String.fromCharCode(b)));
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      function decodeConfigFromHash(hashStr) {
+        try {
+          const b64 = hashStr.replace(/-/g, "+").replace(/_/g, "/");
+          const bin = atob(b64);
+          const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+          const parsed = JSON.parse(new TextDecoder().decode(bytes));
+          if (
+            Array.isArray(parsed.people) &&
+            Array.isArray(parsed.gifts) &&
+            parsed.people.length >= 2 &&
+            parsed.people.length === parsed.gifts.length
+          ) {
+            return parsed;
+          }
+        } catch {}
+        return null;
+      }
+
+      function loadConfig() {
+        const hash = location.hash;
+        if (hash.startsWith("#cfg=")) {
+          const fromHash = decodeConfigFromHash(hash.slice(5));
+          if (fromHash) return fromHash;
+        }
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { people: [...DEFAULT_PEOPLE], gifts: [...DEFAULT_GIFTS] };
+          const parsed = JSON.parse(raw);
+          if (
+            Array.isArray(parsed.people) &&
+            Array.isArray(parsed.gifts) &&
+            parsed.people.length >= 2 &&
+            parsed.people.length === parsed.gifts.length
+          ) {
+            return parsed;
+          }
+        } catch {}
+        return { people: [...DEFAULT_PEOPLE], gifts: [...DEFAULT_GIFTS] };
+      }
+
+      // Lazy-load PeerJS from CDN only when multiplayer is used
+      let peerJsPromise = null;
+      function loadPeerJS() {
+        if (window.Peer) return Promise.resolve();
+        if (peerJsPromise) return peerJsPromise;
+        const urls = [
+          "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+          "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+        ];
+        peerJsPromise = new Promise((resolve, reject) => {
+          let idx = 0;
+          function tryLoad() {
+            if (idx >= urls.length) {
+              peerJsPromise = null;
+              reject(new Error("無法載入連線模組，請確認網路連線"));
+              return;
+            }
+            const s = document.createElement("script");
+            s.src = urls[idx++];
+            s.onload = () => resolve();
+            s.onerror = () => tryLoad();
+            document.head.appendChild(s);
+          }
+          tryLoad();
+        });
+        return peerJsPromise;
+      }
+
+      // Global State
+      let config = loadConfig();
+      let state = null;
+      let undoStack = [];
+      let amidakujiAnim = null;
+      let autoRevealTimer = null;
+
+      // Multiplayer Network State
+      const net = {
+        role: "local", // 'local' | 'host' | 'guest'
+        peer: null,
+        roomCode: null,
+        // Host fields
+        conns: new Map(), // peerId -> DataConnection
+        seatClaims: {}, // personIdx -> peerId
+        strictTurn: true,
+        // Guest fields
+        hostConn: null,
+        myPeerId: null,
+        mySeatIdx: null,
+        peerCount: 0,
+      };
+
+      function stopAutoReveal() {
+        if (autoRevealTimer) {
+          clearTimeout(autoRevealTimer);
+          autoRevealTimer = null;
+        }
+      }
+
+      function createInitialState(mode = "blindbox") {
+        const n = config.people.length;
+        const shuffledGifts = shuffle(config.gifts);
+        const boxes = shuffledGifts.map((gift, idx) => ({
+          id: idx,
+          gift,
+          opened: false,
+          ownerIdx: null,
+          steals: 0,
+        }));
+
+        return {
+          mode,
+          boxes,
+          assignments: Array(n).fill(null),
+          activePersonIdx: 0,
+          lastStolenBoxId: null,
+          isStealCompensation: false,
+          rungs: generateRungs(n),
+          tracedPeople: Array(n).fill(false),
+          lastTracePath: null,
+          log: "準備就緒，點選禮物盒開始分配！",
+          eventSeq: 0,
+          lastEventType: null, // 'reveal' | 'steal' | 'amida' | 'tick'
+        };
+      }
+
+      function generateRungs(n) {
+        const rungs = [];
+        const rows = Math.max(10, n * 2);
+        for (let r = 0; r < rows; r++) {
+          const y = 0.08 + ((r + 0.5) / rows) * 0.84;
+          let col = 0;
+          while (col < n - 1) {
+            if (Math.random() < 0.45) {
+              rungs.push({ col, y });
+              col += 2;
+            } else {
+              col += 1;
+            }
+          }
+        }
+        return rungs;
+      }
+
+      function pushUndo() {
+        undoStack.push(JSON.stringify(state));
+        if (undoStack.length > 50) undoStack.shift();
+      }
+
+      function findNextUnassigned(excludeIdx = -1) {
+        const n = config.people.length;
+        for (let i = 0; i < n; i++) {
+          if (i !== excludeIdx && state.assignments[i] === null) return i;
+        }
+        return null;
+      }
+
+      function isGameComplete() {
+        return state.assignments.every((a) => a !== null);
+      }
+
+      // Anti-cheat: hide unopened gift contents before sending over network
+      function sanitizeStateForGuest(s) {
+        return {
+          ...s,
+          boxes: s.boxes.map((b) => (b.opened ? b : { ...b, gift: null })),
+        };
+      }
+
+      function broadcastState() {
+        if (net.role !== "host") return;
+        const payload = {
+          type: "SYNC",
+          config: { people: config.people, giftsCount: config.gifts.length },
+          state: sanitizeStateForGuest(state),
+          seatClaims: net.seatClaims,
+          strictTurn: net.strictTurn,
+          peerCount: net.conns.size,
+        };
+        for (const conn of net.conns.values()) {
+          if (conn.open) conn.send(payload);
+        }
+        updateRoomBarUI();
+      }
+
+      // Multiplayer Setup: Host
+      async function startHostRoom() {
+        if (net.role !== "local") return;
+        const btn = document.getElementById("btnHostRoom");
+        btn.disabled = true;
+        if (location.protocol === "file:") {
+          alert(
+            "你目前是直接雙擊本機檔案（file://）開啟。多人連線請先上傳到 GitHub Pages（https://），連結才能分享給朋友喔！",
+          );
+        }
+        setRoomBar("connecting", "正在建立連線房間…");
+        try {
+          await loadPeerJS();
+        } catch (err) {
+          btn.disabled = false;
+          setRoomBar("error", err.message);
+          return;
+        }
+        btn.disabled = false;
+
+        const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+        const peer = new Peer(PEER_PREFIX + code);
+        net.role = "host";
+        net.peer = peer;
+        net.roomCode = code;
+        net.conns.clear();
+        net.seatClaims = {};
+
+        peer.on("open", () => {
+          setRoomBar("connected", "多人房運行中（你是主持人）", code);
+          updateRoomBarUI();
+          openInviteModal();
+          render();
+        });
+
+        peer.on("connection", (conn) => {
+          conn.on("open", () => {
+            net.conns.set(conn.peer, conn);
+            broadcastState();
+          });
+
+          conn.on("data", (msg) => handleGuestMessage(conn.peer, msg));
+
+          conn.on("close", () => {
+            net.conns.delete(conn.peer);
+            for (const [seat, pid] of Object.entries(net.seatClaims)) {
+              if (pid === conn.peer) delete net.seatClaims[seat];
+            }
+            broadcastState();
+            render();
+          });
+        });
+
+        peer.on("error", (err) => {
+          setRoomBar("error", `連線錯誤：${err.type || err.message}`);
+        });
+      }
+
+      function handleGuestMessage(peerId, msg) {
+        if (!msg || typeof msg !== "object") return;
+
+        if (msg.type === "CLAIM_SEAT") {
+          const idx = Number(msg.personIdx);
+          if (idx < 0 || idx >= config.people.length) return;
+          // If taken by someone else, ignore
+          if (net.seatClaims[idx] && net.seatClaims[idx] !== peerId) return;
+          // Release previous seat held by this peer
+          for (const [seat, pid] of Object.entries(net.seatClaims)) {
+            if (pid === peerId) delete net.seatClaims[seat];
+          }
+          net.seatClaims[idx] = peerId;
+          broadcastState();
+          render();
+          return;
+        }
+
+        // Determine guest's claimed seat
+        let guestSeat = null;
+        for (const [seat, pid] of Object.entries(net.seatClaims)) {
+          if (pid === peerId) guestSeat = Number(seat);
+        }
+
+        if (msg.type === "BOX_CLICK") {
+          if (state.mode === "amidakuji" || state.activePersonIdx === null) return;
+          if (net.strictTurn && guestSeat !== state.activePersonIdx) return;
+          performBoxClick(Number(msg.boxId));
+          return;
+        }
+
+        if (msg.type === "AMIDA_START") {
+          if (state.mode !== "amidakuji" || amidakujiAnim) return;
+          const idx = Number(msg.personIdx);
+          if (net.strictTurn && guestSeat !== idx) return;
+          startAmidakujiTrace(idx);
+          return;
+        }
+
+        if (msg.type === "AMIDA_TOGGLE_RUNG") {
+          if (state.mode !== "amidakuji" || state.tracedPeople.some(Boolean)) return;
+          toggleAmidakujiRung(Number(msg.col), Number(msg.normY));
+        }
+      }
+
+      // Multiplayer Setup: Guest
+      async function joinRoomAsGuest(code) {
+        net.role = "guest";
+        net.roomCode = code.toUpperCase();
+        applyRoleVisibility();
+        setRoomBar("connecting", "正在連線到主持人房間…", net.roomCode);
+
+        try {
+          await loadPeerJS();
+        } catch (err) {
+          setRoomBar("error", err.message, net.roomCode);
+          return;
+        }
+
+        const peer = new Peer();
+        net.peer = peer;
+
+        peer.on("open", (myId) => {
+          net.myPeerId = myId;
+          const conn = peer.connect(PEER_PREFIX + net.roomCode, { reliable: true });
+          net.hostConn = conn;
+
+          conn.on("open", () => {
+            setRoomBar("connected", "已連線！請點擊左側名單認領你的名字", net.roomCode);
+          });
+
+          conn.on("data", (msg) => {
+            if (msg.type === "SYNC") {
+              const prevSeq = state ? state.eventSeq : -1;
+              config.people = msg.config.people;
+              state = msg.state;
+              net.seatClaims = msg.seatClaims || {};
+              net.strictTurn = !!msg.strictTurn;
+              net.peerCount = msg.peerCount || 0;
+
+              net.mySeatIdx = null;
+              for (const [seat, pid] of Object.entries(net.seatClaims)) {
+                if (pid === net.myPeerId) net.mySeatIdx = Number(seat);
+              }
+
+              // Sync active tab UI
+              document.querySelectorAll(".tab-btn").forEach((b) => {
+                b.classList.toggle("active", b.dataset.mode === state.mode);
+              });
+
+              if (prevSeq !== -1 && state.eventSeq !== prevSeq) {
+                if (state.lastEventType === "reveal" || state.lastEventType === "amida") {
+                  AudioFX.reveal();
+                  Confetti.burst(window.innerWidth / 2, window.innerHeight * 0.4, 38);
+                } else if (state.lastEventType === "steal") {
+                  AudioFX.steal();
+                } else if (state.lastEventType === "tick") {
+                  AudioFX.tick();
+                }
+                if (isGameComplete()) AudioFX.finish();
+              }
+
+              updateRoomBarUI();
+              render();
+            }
+          });
+
+          conn.on("close", () => {
+            setRoomBar("error", "主持人已關閉房間或斷線", net.roomCode);
+          });
+        });
+
+        peer.on("error", () => {
+          setRoomBar("error", "找不到房間，請確認主持人是否仍開著網頁", net.roomCode);
+        });
+      }
+
+      function leaveRoom() {
+        stopAutoReveal();
+        if (net.peer) {
+          net.peer.destroy();
+          net.peer = null;
+        }
+        net.role = "local";
+        net.roomCode = null;
+        net.conns.clear();
+        net.seatClaims = {};
+        net.hostConn = null;
+        net.mySeatIdx = null;
+
+        // Clean ?room= from URL without reloading
+        const url = new URL(location.href);
+        url.searchParams.delete("room");
+        history.replaceState({}, "", url.toString());
+
+        document.getElementById("roomBar").classList.remove("visible");
+        applyRoleVisibility();
+        config = loadConfig();
+        undoStack = [];
+        state = createInitialState(state ? state.mode : "blindbox");
+        render();
+      }
+
+      function applyRoleVisibility() {
+        const isGuest = net.role === "guest";
+        document.querySelectorAll(".host-only").forEach((el) => {
+          el.classList.toggle("host-only-hidden", isGuest);
+        });
+        document.getElementById("btnHostRoom").classList.toggle("host-only-hidden", net.role !== "local");
+        document.querySelectorAll(".tab-btn").forEach((b) => (b.disabled = isGuest));
+      }
+
+      function setRoomBar(status, text, code = "") {
+        const bar = document.getElementById("roomBar");
+        bar.classList.add("visible");
+        const dot = document.getElementById("roomDot");
+        dot.className = "dot" + (status === "connecting" ? " connecting" : status === "error" ? " error" : "");
+        document.getElementById("roomStatusText").textContent = text;
+        document.getElementById("roomCodeText").textContent = code ? `#${code}` : "";
+      }
+
+      function updateRoomBarUI() {
+        const countEl = document.getElementById("roomPeerCount");
+        if (net.role === "host") {
+          countEl.textContent = `👥 已加入 ${net.conns.size} 位成員`;
+        } else if (net.role === "guest") {
+          const myLabel =
+            net.mySeatIdx !== null ? `你是「${config.people[net.mySeatIdx]}」` : "尚未選擇身分";
+          countEl.textContent = `👤 ${myLabel}｜在線 ${net.peerCount + 1} 人`;
+        }
+      }
+
+      function getInviteUrl() {
+        const url = new URL(location.href);
+        url.hash = "";
+        url.searchParams.set("room", net.roomCode);
+        return url.toString();
+      }
+
+      function openInviteModal() {
+        const url = getInviteUrl();
+        document.getElementById("inviteUrlInput").value = url;
+        document.getElementById("qrImg").src =
+          `https://api.qrserver.com/v1/create-qr-code/?size=190x190&data=${encodeURIComponent(url)}`;
+        document.getElementById("inviteModal").showModal();
+      }
+
+      // Game Actions (Authoritative on Local/Host; sends intent on Guest)
+      function handleBoxClick(boxId, event) {
+        if (net.role === "guest") {
+          if (net.hostConn && net.hostConn.open) {
+            net.hostConn.send({ type: "BOX_CLICK", boxId });
+          }
+          return;
+        }
+        performBoxClick(boxId, event);
+      }
+
+      function performBoxClick(boxId, event) {
+        if (state.activePersonIdx === null) return;
+        const box = state.boxes[boxId];
+        if (!box) return;
+        const pIdx = state.activePersonIdx;
+        const pName = config.people[pIdx];
+
+        if (!box.opened) {
+          pushUndo();
+          box.opened = true;
+          box.ownerIdx = pIdx;
+          state.assignments[pIdx] = boxId;
+          state.lastStolenBoxId = null;
+          state.isStealCompensation = false;
+          state.log = `🎁 ${pName} 打開了 #${boxId + 1} 禮物盒，獲得「${box.gift}」！`;
+          state.eventSeq += 1;
+          state.lastEventType = "reveal";
+
+          state.activePersonIdx = findNextUnassigned();
+          AudioFX.reveal();
+          Confetti.burst(
+            event ? event.clientX : window.innerWidth / 2,
+            event ? event.clientY : window.innerHeight * 0.4,
+            36,
+          );
+          if (isGameComplete()) {
+            AudioFX.finish();
+            setTimeout(() => Confetti.burst(window.innerWidth / 2, window.innerHeight / 3, 90), 250);
+          }
+          broadcastState();
+          render();
+          return;
+        }
+
+        if (state.mode === "steal") {
+          const canSteal =
+            box.ownerIdx !== pIdx &&
+            box.steals < MAX_STEALS &&
+            boxId !== state.lastStolenBoxId;
+          if (!canSteal) return;
+
+          pushUndo();
+          const victimIdx = box.ownerIdx;
+          const victimName = config.people[victimIdx];
+
+          box.ownerIdx = pIdx;
+          box.steals += 1;
+          state.assignments[pIdx] = boxId;
+          state.assignments[victimIdx] = null;
+          state.lastStolenBoxId = boxId;
+          state.isStealCompensation = true;
+          state.activePersonIdx = victimIdx;
+          state.log = `🔥 ${pName} 搶走了 ${victimName} 的「${box.gift}」（已被搶 ${box.steals}/${MAX_STEALS} 次）！輪到 ${victimName} 反擊或開新盒。`;
+          state.eventSeq += 1;
+          state.lastEventType = "steal";
+
+          AudioFX.steal();
+          broadcastState();
+          render();
+        }
+      }
+
+      function handlePersonSelect(pIdx) {
+        if (amidakujiAnim) return;
+
+        // Guest clicks sidebar -> claim seat identity!
+        if (net.role === "guest") {
+          if (net.hostConn && net.hostConn.open) {
+            net.hostConn.send({ type: "CLAIM_SEAT", personIdx: pIdx });
+            AudioFX.tick();
+          }
+          return;
+        }
+
+        if (state.mode === "amidakuji") {
+          if (state.tracedPeople[pIdx]) return;
+          startAmidakujiTrace(pIdx);
+          return;
+        }
+        if (state.isStealCompensation) return;
+        if (state.assignments[pIdx] === null) {
+          state.activePersonIdx = pIdx;
+          AudioFX.tick();
+          broadcastState();
+          render();
+        }
+      }
+
+      function toggleAmidakujiRung(col, normY) {
+        const n = config.people.length;
+        if (col < 0 || col >= n - 1) return;
+        const nearIdx = state.rungs.findIndex(
+          (r) => r.col === col && Math.abs(r.y - normY) < 0.035,
+        );
+        if (nearIdx !== -1) {
+          state.rungs.splice(nearIdx, 1);
+        } else {
+          const conflict = state.rungs.some(
+            (r) => Math.abs(r.col - col) <= 1 && Math.abs(r.y - normY) < 0.03,
+          );
+          if (!conflict) state.rungs.push({ col, y: normY });
+        }
+        state.eventSeq += 1;
+        state.lastEventType = "tick";
+        AudioFX.tick();
+        broadcastState();
+        drawAmidakuji();
+      }
+
+      // Amidakuji Path Calculation
+      function computeAmidakujiPath(startCol) {
+        const sorted = [...state.rungs].sort((a, b) => a.y - b.y);
+        let col = startCol;
+        const points = [{ col, y: 0 }];
+
+        for (const r of sorted) {
+          if (r.col === col) {
+            points.push({ col, y: r.y });
+            col += 1;
+            points.push({ col, y: r.y });
+          } else if (r.col === col - 1) {
+            points.push({ col, y: r.y });
+            col -= 1;
+            points.push({ col, y: r.y });
+          }
+        }
+        points.push({ col, y: 1 });
+        return { points, endCol: col };
+      }
+
+      function startAmidakujiTrace(pIdx, onDone) {
+        if (state.tracedPeople[pIdx] || amidakujiAnim) return;
+        pushUndo();
+        const { points, endCol } = computeAmidakujiPath(pIdx);
+        state.activePersonIdx = pIdx;
+
+        const segs = [];
+        let totalLen = 0;
+        for (let i = 0; i < points.length - 1; i++) {
+          const dx = (points[i + 1].col - points[i].col) * 0.12;
+          const dy = points[i + 1].y - points[i].y;
+          const len = Math.hypot(dx, dy);
+          segs.push({ a: points[i], b: points[i + 1], len });
+          totalLen += len;
+        }
+
+        const startTime = performance.now();
+        const duration = 1100;
+
+        amidakujiAnim = { pIdx, points, segs, totalLen, progress: 0 };
+
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          amidakujiAnim.progress = t;
+          drawAmidakuji();
+
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            amidakujiAnim = null;
+            state.tracedPeople[pIdx] = true;
+            state.assignments[pIdx] = endCol;
+            state.boxes[endCol].opened = true;
+            state.boxes[endCol].ownerIdx = pIdx;
+            state.lastTracePath = { personIdx: pIdx, points, endCol };
+            state.activePersonIdx = findNextUnassigned();
+            state.log = `🎯 ${config.people[pIdx]} 沿著鬼腳圖走到了 #${endCol + 1}，獲得「${state.boxes[endCol].gift}」！`;
+            state.eventSeq += 1;
+            state.lastEventType = "amida";
+
+            AudioFX.reveal();
+            Confetti.burst(window.innerWidth / 2, window.innerHeight * 0.55, 32);
+            if (isGameComplete()) {
+              AudioFX.finish();
+              setTimeout(
+                () => Confetti.burst(window.innerWidth / 2, window.innerHeight / 3, 90),
+                220,
+              );
+            }
+            broadcastState();
+            render();
+            if (onDone) onDone();
+          }
+        }
+        requestAnimationFrame(step);
+      }
+
+      // Rendering
+      function render() {
+        applyRoleVisibility();
+        renderStatus();
+        renderPeople();
+        renderStage();
+        document.getElementById("btnUndo").disabled = undoStack.length === 0 || !!amidakujiAnim;
+        document.getElementById("lastLog").textContent = state.log;
+      }
+
+      function renderStatus() {
+        const banner = document.getElementById("turnBanner");
+        const progress = document.getElementById("progressText");
+        const doneCount = state.assignments.filter((a) => a !== null).length;
+        const total = config.people.length;
+
+        progress.textContent = `已完成 ${doneCount} / ${total}`;
+
+        if (isGameComplete()) {
+          banner.innerHTML = `<span class="badge done">全數完成</span> 所有 ${total} 份禮物都已分配完畢！`;
+          return;
+        }
+
+        const name = config.people[state.activePersonIdx];
+        const isMyTurn = net.role === "guest" && net.mySeatIdx === state.activePersonIdx;
+        const myTag = isMyTurn ? `<span class="badge yours">輪到你了！</span>` : "";
+
+        if (state.mode === "blindbox") {
+          banner.innerHTML = `${myTag}<span class="badge">輪到抽獎</span> 請 <strong>${escapeHtml(name)}</strong> 點選一個禮物盒`;
+        } else if (state.mode === "steal") {
+          if (state.isStealCompensation) {
+            banner.innerHTML = `${myTag}<span class="badge steal">被搶反擊</span> <strong>${escapeHtml(name)}</strong> 可開新盒，或搶別人的禮物！`;
+          } else {
+            banner.innerHTML = `${myTag}<span class="badge">輪到行動</span> <strong>${escapeHtml(name)}</strong> 可開新盒，或點擊已開禮物搶奪（每禮限搶 ${MAX_STEALS} 次）`;
+          }
+        } else {
+          banner.innerHTML = `<span class="badge">鬼腳圖</span> 點選上方名字出發（開始前所有人都能點線中間加橫槓！）`;
+        }
+      }
+
+      function renderPeople() {
+        const list = document.getElementById("peopleList");
+        document.getElementById("peopleCount").textContent = `${config.people.length} 人`;
+        document.getElementById("peopleHint").textContent =
+          net.role === "guest" ? "點擊你的名字認領身分" : "參與者（點擊可指定誰先抽）";
+
+        list.innerHTML = config.people
+          .map((name, idx) => {
+            const boxId = state.assignments[idx];
+            const isActive = state.activePersonIdx === idx && !isGameComplete();
+            const isMe = net.role === "guest" && net.mySeatIdx === idx;
+            const claimedBy = net.seatClaims[idx];
+            const giftText =
+              boxId !== null && state.boxes[boxId].opened
+                ? `🎁 ${state.boxes[boxId].gift}`
+                : "等待抽禮";
+
+            let seatBadge = "";
+            if (net.role !== "local") {
+              if (isMe) seatBadge = `<span class="seat-tag">我</span>`;
+              else if (claimedBy) seatBadge = `<span class="seat-tag taken">在線</span>`;
+            }
+
+            return `
+              <div class="person-item ${isActive ? "active" : ""} ${isMe ? "me" : ""} ${boxId !== null ? "assigned" : ""}" data-person="${idx}">
+                <div class="person-left">
+                  <span class="person-name">${idx + 1}. ${escapeHtml(name)}</span>
+                  ${seatBadge}
+                </div>
+                <span class="person-gift ${boxId === null ? "empty" : ""}" title="${escapeHtml(giftText)}">${escapeHtml(giftText)}</span>
+              </div>
+            `;
+          })
+          .join("");
+
+        list.querySelectorAll(".person-item").forEach((el) => {
+          el.addEventListener("click", () => handlePersonSelect(Number(el.dataset.person)));
+        });
+      }
+
+      function renderStage() {
+        const stage = document.getElementById("stagePanel");
+
+        if (state.mode === "amidakuji") {
+          const started = state.tracedPeople.some(Boolean);
+          const isGuest = net.role === "guest";
+          stage.innerHTML = `
+            <div class="amidakuji-wrap">
+              <div class="amidakuji-controls">
+                <span class="amidakuji-hint">
+                  ${started ? "點擊上方尚未出發的名字即可揭曉對應禮物" : "點擊兩條垂直線之間可自由新增／移除橫槓，接著點上方名字出發！"}
+                </span>
+                <div class="toolbar ${isGuest ? "host-only-hidden" : ""}">
+                  <button id="btnRegenRungs" ${started ? "disabled" : ""}>🔀 隨機重排橫線</button>
+                  <button id="btnRevealAll" ${isGameComplete() ? "disabled" : ""}>⚡ 依序全部揭曉</button>
+                </div>
+              </div>
+              <div class="canvas-container">
+                <canvas id="amidakujiCanvas"></canvas>
+              </div>
+            </div>
+          `;
+          document.getElementById("btnRegenRungs")?.addEventListener("click", () => {
+            if (started || amidakujiAnim) return;
+            state.rungs = generateRungs(config.people.length);
+            state.eventSeq += 1;
+            state.lastEventType = "tick";
+            AudioFX.tick();
+            broadcastState();
+            drawAmidakuji();
+          });
+          document.getElementById("btnRevealAll")?.addEventListener("click", revealAllAmidakuji);
+          setupAmidakujiCanvas();
+          drawAmidakuji();
+          return;
+        }
+
+        // Blindbox / Steal grid
+        const complete = isGameComplete();
+        const guestLockedOut =
+          net.role === "guest" && net.strictTurn && net.mySeatIdx !== state.activePersonIdx;
+
+        stage.innerHTML = `
+          <div class="panel-title">
+            <span>禮物區（${state.mode === "steal" ? "粉框代表可搶奪" : "點選盲盒立即翻開"}）</span>
+            <span>${guestLockedOut ? "⏳ 等待目前玩家點擊…" : `共 ${state.boxes.length} 份`}</span>
+          </div>
+          <div class="boxes-grid" id="boxesGrid"></div>
+        `;
+
+        const grid = document.getElementById("boxesGrid");
+        grid.innerHTML = state.boxes
+          .map((box) => {
+            const ownerName = box.ownerIdx !== null ? config.people[box.ownerIdx] : "";
+            const canSteal =
+              state.mode === "steal" &&
+              box.opened &&
+              !complete &&
+              !guestLockedOut &&
+              box.ownerIdx !== state.activePersonIdx &&
+              box.steals < MAX_STEALS &&
+              box.id !== state.lastStolenBoxId;
+
+            const isDisabled = complete || guestLockedOut || (box.opened && !canSteal);
+
+            let metaHtml = `<span class="gift-meta">禮物 #${box.id + 1}</span>`;
+            if (state.mode === "steal" && box.opened) {
+              if (box.steals >= MAX_STEALS) {
+                metaHtml = `<span class="gift-meta">🔒 已鎖定（達搶奪上限）</span>`;
+              } else if (box.id === state.lastStolenBoxId) {
+                metaHtml = `<span class="gift-meta">🛡️ 剛被搶，本輪保護</span>`;
+              } else if (canSteal) {
+                metaHtml = `<span class="gift-meta can-steal">⚡ 點擊搶走 (${box.steals}/${MAX_STEALS})</span>`;
+              } else {
+                metaHtml = `<span class="gift-meta">已搶 ${box.steals}/${MAX_STEALS}</span>`;
+              }
+            }
+
+            return `
+              <div class="gift-card ${box.opened ? "flipped" : ""} ${canSteal ? "stealable" : ""} ${isDisabled ? "disabled" : ""}" data-box="${box.id}">
+                <div class="gift-inner">
+                  <div class="gift-face gift-front">
+                    <div class="gift-emoji">🎁</div>
+                    <div class="gift-num">禮物盒 #${box.id + 1}</div>
+                  </div>
+                  <div class="gift-face gift-back">
+                    <div class="gift-owner">👤 ${escapeHtml(ownerName)}</div>
+                    <div class="gift-title">${escapeHtml(box.gift || "???")}</div>
+                    ${metaHtml}
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        grid.querySelectorAll(".gift-card").forEach((el) => {
+          el.addEventListener("click", (e) => handleBoxClick(Number(el.dataset.box), e));
+        });
+      }
+
+      // Amidakuji Canvas Geometry & Interaction
+      const AMIDA = { topY: 56, bottomPad: 76, laneGap: 74, padX: 48, height: 470 };
+
+      function getAmidaDims() {
+        const n = config.people.length;
+        const width = Math.max(660, AMIDA.padX * 2 + (n - 1) * AMIDA.laneGap);
+        const gap = (width - AMIDA.padX * 2) / Math.max(1, n - 1);
+        const lineTop = AMIDA.topY;
+        const lineBottom = AMIDA.height - AMIDA.bottomPad;
+        return { n, width, height: AMIDA.height, gap, lineTop, lineBottom };
+      }
+
+      function setupAmidakujiCanvas() {
+        const canvas = document.getElementById("amidakujiCanvas");
+        if (!canvas) return;
+        const dpr = window.devicePixelRatio || 1;
+        const { width, height } = getAmidaDims();
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+
+        canvas.onclick = (e) => {
+          if (amidakujiAnim) return;
+          const rect = canvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          const dims = getAmidaDims();
+
+          if (y < dims.lineTop + 6) {
+            let bestCol = -1;
+            let bestDist = Infinity;
+            for (let i = 0; i < dims.n; i++) {
+              const cx = AMIDA.padX + i * dims.gap;
+              const d = Math.abs(x - cx);
+              if (d < bestDist) {
+                bestDist = d;
+                bestCol = i;
+              }
+            }
+            if (bestCol !== -1 && bestDist < dims.gap * 0.45 && !state.tracedPeople[bestCol]) {
+              if (net.role === "guest") {
+                if (net.hostConn && net.hostConn.open) {
+                  net.hostConn.send({ type: "AMIDA_START", personIdx: bestCol });
+                }
+              } else {
+                startAmidakujiTrace(bestCol);
+              }
+            }
+            return;
+          }
+
+          const started = state.tracedPeople.some(Boolean);
+          if (!started && y > dims.lineTop + 12 && y < dims.lineBottom - 12) {
+            const normY = (y - dims.lineTop) / (dims.lineBottom - dims.lineTop);
+            const col = Math.floor((x - AMIDA.padX) / dims.gap);
+            if (col >= 0 && col < dims.n - 1) {
+              if (net.role === "guest") {
+                if (net.hostConn && net.hostConn.open) {
+                  net.hostConn.send({ type: "AMIDA_TOGGLE_RUNG", col, normY });
+                }
+              } else {
+                toggleAmidakujiRung(col, normY);
+              }
+            }
+          }
+        };
+      }
+
+      function drawAmidakuji() {
+        const canvas = document.getElementById("amidakujiCanvas");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const dpr = window.devicePixelRatio || 1;
+        const { n, width, height, gap, lineTop, lineBottom } = getAmidaDims();
+        const lineH = lineBottom - lineTop;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        const colX = (c) => AMIDA.padX + c * gap;
+        const mapY = (ny) => lineTop + ny * lineH;
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        for (let i = 0; i < n; i++) {
+          const x = colX(i);
+          ctx.beginPath();
+          ctx.moveTo(x, lineTop);
+          ctx.lineTo(x, lineBottom);
+          ctx.stroke();
+        }
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+        for (const r of state.rungs) {
+          const y = mapY(r.y);
+          ctx.beginPath();
+          ctx.moveTo(colX(r.col), y);
+          ctx.lineTo(colX(r.col + 1), y);
+          ctx.stroke();
+        }
+
+        if (state.lastTracePath && !amidakujiAnim) {
+          drawTracePolyline(ctx, state.lastTracePath.points, colX, mapY, "#10b981", 4);
+        }
+
+        if (amidakujiAnim) {
+          const targetLen = amidakujiAnim.progress * amidakujiAnim.totalLen;
+          let acc = 0;
+          const partial = [amidakujiAnim.points[0]];
+          for (const seg of amidakujiAnim.segs) {
+            if (acc + seg.len <= targetLen) {
+              partial.push(seg.b);
+              acc += seg.len;
+            } else {
+              const ratio = (targetLen - acc) / (seg.len || 1);
+              partial.push({
+                col: seg.a.col + (seg.b.col - seg.a.col) * ratio,
+                y: seg.a.y + (seg.b.y - seg.a.y) * ratio,
+              });
+              break;
+            }
+          }
+          drawTracePolyline(ctx, partial, colX, mapY, "#f59e0b", 5);
+          const head = partial[partial.length - 1];
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.arc(colX(head.col), mapY(head.y), 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < n; i++) {
+          const x = colX(i);
+          const done = state.tracedPeople[i];
+          const isAnim = amidakujiAnim && amidakujiAnim.pIdx === i;
+          const isMe = net.role === "guest" && net.mySeatIdx === i;
+
+          ctx.fillStyle = isAnim ? "#f59e0b" : done ? "#1e293b" : "#253358";
+          ctx.strokeStyle = isAnim
+            ? "#fde047"
+            : isMe
+              ? "#38bdf8"
+              : done
+                ? "#10b981"
+                : "rgba(255,255,255,0.22)";
+          ctx.lineWidth = isMe ? 2.5 : 1.5;
+          roundRect(ctx, x - 31, 12, 62, 32, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isAnim ? "#111827" : done ? "#94a3b8" : "#f8fafc";
+          ctx.font = "600 12px 'Noto Sans TC', sans-serif";
+          ctx.fillText(truncate(config.people[i], 4), x, 28);
+        }
+
+        for (let i = 0; i < n; i++) {
+          const x = colX(i);
+          const box = state.boxes[i];
+
+          ctx.fillStyle = box.opened ? "#132a24" : "#1e293b";
+          ctx.strokeStyle = box.opened ? "#10b981" : "rgba(245, 158, 11, 0.45)";
+          ctx.lineWidth = 1.5;
+          roundRect(ctx, x - 33, lineBottom + 10, 66, 54, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          if (box.opened) {
+            ctx.fillStyle = "#fef08a";
+            ctx.font = "700 11px 'Noto Sans TC', sans-serif";
+            ctx.fillText(truncate(box.gift || "???", 5), x, lineBottom + 29);
+            ctx.fillStyle = "#6ee7b7";
+            ctx.font = "500 10px 'Noto Sans TC', sans-serif";
+            ctx.fillText(truncate(config.people[box.ownerIdx], 4), x, lineBottom + 48);
+          } else {
+            ctx.fillStyle = "#f8fafc";
+            ctx.font = "18px sans-serif";
+            ctx.fillText("🎁", x, lineBottom + 30);
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "600 10px sans-serif";
+            ctx.fillText(`#${i + 1}`, x, lineBottom + 50);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function drawTracePolyline(ctx, pts, colX, mapY, color, width) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          const x = colX(p.col);
+          const y = mapY(p.y);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function revealAllAmidakuji() {
+        if (amidakujiAnim || state.mode !== "amidakuji" || net.role === "guest") return;
+        const next = state.tracedPeople.findIndex((t) => !t);
+        if (next === -1) return;
+        startAmidakujiTrace(next, () => {
+          autoRevealTimer = setTimeout(() => {
+            autoRevealTimer = null;
+            revealAllAmidakuji();
+          }, 220);
+        });
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function truncate(str, maxChars) {
+        return str.length > maxChars ? str.slice(0, maxChars - 1) + "…" : str;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      async function copyTextWithFeedback(text, btn, okText = "✅ 已複製！") {
+        try {
+          await navigator.clipboard.writeText(text);
+          const old = btn.textContent;
+          btn.textContent = okText;
+          setTimeout(() => (btn.textContent = old), 1500);
+        } catch {
+          prompt("請手動複製：", text);
+        }
+      }
+
+      // Event Bindings
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (amidakujiAnim || net.role === "guest") return;
+          stopAutoReveal();
+          const mode = btn.dataset.mode;
+          if (state.mode === mode) return;
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          undoStack = [];
+          state = createInitialState(mode);
+          broadcastState();
+          render();
+        });
+      });
+
+      document.getElementById("btnHostRoom").addEventListener("click", startHostRoom);
+      document.getElementById("btnShowInvite").addEventListener("click", openInviteModal);
+      document.getElementById("btnLeaveRoom").addEventListener("click", leaveRoom);
+      document.getElementById("btnCloseInvite").addEventListener("click", () => {
+        document.getElementById("inviteModal").close();
+      });
+      document.getElementById("btnCopyInvite").addEventListener("click", (e) => {
+        copyTextWithFeedback(getInviteUrl(), e.currentTarget);
+      });
+      document.getElementById("chkStrictTurn").addEventListener("change", (e) => {
+        net.strictTurn = e.target.checked;
+        broadcastState();
+      });
+
+      document.getElementById("btnReset").addEventListener("click", () => {
+        if (amidakujiAnim || net.role === "guest") return;
+        stopAutoReveal();
+        undoStack = [];
+        state = createInitialState(state.mode);
+        AudioFX.tick();
+        broadcastState();
+        render();
+      });
+
+      document.getElementById("btnUndo").addEventListener("click", () => {
+        if (undoStack.length === 0 || amidakujiAnim || net.role === "guest") return;
+        stopAutoReveal();
+        state = JSON.parse(undoStack.pop());
+        AudioFX.tick();
+        broadcastState();
+        render();
+      });
+
+      document.getElementById("btnMute").addEventListener("click", (e) => {
+        const muted = AudioFX.toggleMute();
+        e.currentTarget.textContent = muted ? "🔇 音效關" : "🔊 音效開";
+      });
+
+      document.getElementById("btnShareConfig").addEventListener("click", (e) => {
+        const url = new URL(location.href);
+        url.searchParams.delete("room");
+        url.hash = "cfg=" + encodeConfigToHash(config);
+        copyTextWithFeedback(url.toString(), e.currentTarget, "✅ 已複製名單連結！");
+      });
+
+      document.getElementById("btnCopy").addEventListener("click", (e) => {
+        const lines = config.people.map((p, idx) => {
+          const boxId = state.assignments[idx];
+          const gift =
+            boxId !== null && state.boxes[boxId].opened ? state.boxes[boxId].gift : "（尚未抽）";
+          return `${idx + 1}. ${p} → ${gift}`;
+        });
+        const text = `🎁 禮物分配結果：\n${lines.join("\n")}`;
+        copyTextWithFeedback(text, e.currentTarget);
+      });
+
+      // Settings Modal
+      const modal = document.getElementById("settingsModal");
+      const inputPeople = document.getElementById("inputPeople");
+      const inputGifts = document.getElementById("inputGifts");
+      const modalError = document.getElementById("modalError");
+
+      document.getElementById("btnSettings").addEventListener("click", () => {
+        inputPeople.value = config.people.join("\n");
+        inputGifts.value = config.gifts.join("\n");
+        modalError.textContent = "";
+        modal.showModal();
+      });
+
+      document.getElementById("btnCloseModal").addEventListener("click", () => modal.close());
+
+      document.getElementById("btnLoadDefault").addEventListener("click", () => {
+        inputPeople.value = DEFAULT_PEOPLE.join("\n");
+        inputGifts.value = DEFAULT_GIFTS.join("\n");
+        modalError.textContent = "";
+      });
+
+      document.getElementById("btnSaveSettings").addEventListener("click", () => {
+        const people = inputPeople.value
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const gifts = inputGifts.value
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+        if (people.length < 2) {
+          modalError.textContent = "至少需要 2 個人與 2 份禮物。";
+          return;
+        }
+        if (people.length !== gifts.length) {
+          modalError.textContent = `人數（${people.length}）與禮物數（${gifts.length}）必須一致！`;
+          return;
+        }
+
+        stopAutoReveal();
+        config = { people, gifts };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+        net.seatClaims = {};
+        undoStack = [];
+        state = createInitialState(state.mode);
+        modal.close();
+        broadcastState();
+        render();
+      });
+
+      // Init: Auto-join room if ?room= exists in URL
+      const urlParams = new URLSearchParams(location.search);
+      const roomParam = urlParams.get("room");
+      state = createInitialState("blindbox");
+      render();
+      if (roomParam) {
+        joinRoomAsGuest(roomParam);
+      }
+    </script>
+  </body>
+</html>
