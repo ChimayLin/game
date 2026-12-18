@@ -666,8 +666,8 @@
     <div class="app">
       <header>
         <div class="title-wrap">
-          <h1>🎁 禮物分配小遊戲 <span style="font-size: 0.72rem; color: #38bdf8; font-weight: 600">v2.1</span></h1>
-          <p>盲盒翻牌・白象搶禮・鬼腳圖｜WSS 多人即時連線</p>
+          <h1>🎁 禮物分配小遊戲 <span style="font-size: 0.72rem; color: #38bdf8; font-weight: 600">v2.2</span></h1>
+          <p>盲盒翻牌・白象搶禮・鬼腳圖｜HTTPS 443 跨網多人連線</p>
         </div>
 
         <div class="toolbar">
@@ -1015,12 +1015,13 @@
       let amidakujiAnim = null;
       let autoRevealTimer = null;
 
-      // Multiplayer Network State (MQTT over WSS)
+      // Multiplayer Network State (Primary: ntfy.sh HTTPS 443 SSE; Fallback: MQTT WSS)
       const net = {
         role: "local", // 'local' | 'host' | 'guest'
-        client: null,
+        transport: "N", // 'N' (ntfy HTTPS 443) | 'E' (EMQX) | 'H' (HiveMQ)
+        client: null, // MQTT client (when transport E/H)
+        es: null, // EventSource (when transport N)
         roomCode: null,
-        brokerKey: "E",
         // Host fields
         guests: new Set(), // Set<clientId>
         seatClaims: {}, // personIdx -> clientId
@@ -1031,6 +1032,8 @@
         mySeatIdx: null,
         peerCount: 0,
         synced: false,
+        joinedAt: 0,
+        lastSyncTs: 0,
         syncTimeout: null,
       };
 
@@ -1045,6 +1048,46 @@
 
       function actionTopic(roomCode) {
         return `${TOPIC_PREFIX}/${roomCode}/action`;
+      }
+
+      function ntfyStateTopic(roomCode) {
+        return `aggift2-${roomCode.replace(/[^A-Za-z0-9_-]/g, "")}-s`;
+      }
+
+      function ntfyActionTopic(roomCode) {
+        return `aggift2-${roomCode.replace(/[^A-Za-z0-9_-]/g, "")}-a`;
+      }
+
+      async function ntfyPublish(topic, obj, timeoutMs = 5000) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          const res = await fetch(`https://ntfy.sh/${topic}`, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+            body: JSON.stringify(obj),
+            signal: ctrl.signal,
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      function ntfySubscribe(topic, sinceParam, onMsg, onOpen, onErr) {
+        const qs = sinceParam ? `?since=${encodeURIComponent(sinceParam)}` : "";
+        const es = new EventSource(`https://ntfy.sh/${topic}/sse${qs}`);
+        es.onopen = () => onOpen && onOpen();
+        es.onmessage = (ev) => {
+          try {
+            const outer = JSON.parse(ev.data);
+            if (outer.event === "message" && outer.message) {
+              onMsg(JSON.parse(outer.message));
+            }
+          } catch {}
+        };
+        es.onerror = () => onErr && onErr();
+        return es;
       }
 
       function connectMqttWithTimeout(brokerUrl, opts, timeoutMs = 5500) {
@@ -1120,7 +1163,7 @@
         const rungs = [];
         const rows = Math.max(10, n * 2);
         for (let r = 0; r < rows; r++) {
-          const y = 0.08 + ((r + 0.5) / rows) * 0.84;
+          const y = Math.round((0.08 + ((r + 0.5) / rows) * 0.84) * 1000) / 1000;
           let col = 0;
           while (col < n - 1) {
             if (Math.random() < 0.45) {
@@ -1159,9 +1202,8 @@
         };
       }
 
-      function broadcastState() {
-        if (net.role !== "host" || !net.client || !net.client.connected) return;
-        const payload = {
+      function buildSyncPayload() {
+        return {
           type: "SYNC",
           config: { people: config.people, giftsCount: config.gifts.length },
           state: sanitizeStateForGuest(state),
@@ -1170,20 +1212,33 @@
           peerCount: net.guests.size,
           ts: Date.now(),
         };
-        net.client.publish(stateTopic(net.roomCode), JSON.stringify(payload), {
-          qos: 1,
-          retain: true,
-        });
+      }
+
+      function broadcastState() {
+        if (net.role !== "host") return;
+        const payload = buildSyncPayload();
+        if (net.transport === "N") {
+          ntfyPublish(ntfyStateTopic(net.roomCode), payload).catch(() => {});
+        } else if (net.client && net.client.connected) {
+          net.client.publish(stateTopic(net.roomCode), JSON.stringify(payload), {
+            qos: 1,
+            retain: true,
+          });
+        }
         updateRoomBarUI();
       }
 
       function sendGuestAction(payload) {
-        if (net.role !== "guest" || !net.client || !net.client.connected) return;
-        net.client.publish(
-          actionTopic(net.roomCode),
-          JSON.stringify({ ...payload, clientId: net.myClientId }),
-          { qos: 1, retain: false },
-        );
+        if (net.role !== "guest") return;
+        const msg = { ...payload, clientId: net.myClientId };
+        if (net.transport === "N") {
+          ntfyPublish(ntfyActionTopic(net.roomCode), msg).catch(() => {});
+        } else if (net.client && net.client.connected) {
+          net.client.publish(actionTopic(net.roomCode), JSON.stringify(msg), {
+            qos: 1,
+            retain: false,
+          });
+        }
       }
 
       // Multiplayer Setup: Host
@@ -1196,7 +1251,38 @@
             "你目前是直接雙擊本機檔案（file://）開啟。多人連線請先上傳到 GitHub Pages（https://），連結才能分享給朋友喔！",
           );
         }
-        setRoomBar("connecting", "正在建立連線房間…");
+
+        const randCode = Math.random().toString(36).slice(2, 8).toUpperCase();
+        setRoomBar("connecting", "正在建立連線房間（HTTPS 443）…");
+
+        // 1) Try pure HTTPS 443 (ntfy.sh) first — works across bank firewalls & LINE 4G
+        const ntfyRoom = `N-${randCode}`;
+        try {
+          net.guests.clear();
+          net.seatClaims = {};
+          await ntfyPublish(ntfyStateTopic(ntfyRoom), buildSyncPayload(), 5000);
+
+          net.role = "host";
+          net.transport = "N";
+          net.roomCode = ntfyRoom;
+          net.inviteShown = true;
+          net.es = ntfySubscribe(
+            ntfyActionTopic(ntfyRoom),
+            null,
+            (msg) => handleGuestMessage(msg.clientId, msg),
+            () => setRoomBar("connected", "多人房運行中（HTTPS 443 · 你是主持人）", ntfyRoom),
+            () => setRoomBar("connecting", "網路波動，自動重連中…", ntfyRoom),
+          );
+
+          btn.disabled = false;
+          setRoomBar("connected", "多人房運行中（HTTPS 443 · 你是主持人）", ntfyRoom);
+          updateRoomBarUI();
+          openInviteModal();
+          render();
+          return;
+        } catch {}
+
+        // 2) Fallback: MQTT over WSS (EMQX -> HiveMQ)
         try {
           await loadMqttJS();
         } catch (err) {
@@ -1205,14 +1291,12 @@
           return;
         }
 
-        const randCode = Math.random().toString(36).slice(2, 8).toUpperCase();
         const hostClientId = "gg-host-" + Math.random().toString(36).slice(2, 10);
-
         let client = null;
         let chosenKey = "E";
         for (const key of ["E", "H"]) {
           try {
-            setRoomBar("connecting", `正在連線節點（${MQTT_BROKERS[key].name}）…`);
+            setRoomBar("connecting", `正在切換備援節點（${MQTT_BROKERS[key].name}）…`);
             client = await connectMqttWithTimeout(MQTT_BROKERS[key].url, {
               clientId: hostClientId,
             });
@@ -1223,14 +1307,14 @@
 
         btn.disabled = false;
         if (!client) {
-          setRoomBar("error", "無法連上公開同步伺服器，請檢查網路後重試");
+          setRoomBar("error", "無法連上同步伺服器，請檢查公司防火牆或改用手機熱點");
           return;
         }
 
         const roomCode = `${chosenKey}-${randCode}`;
         net.role = "host";
+        net.transport = chosenKey;
         net.client = client;
-        net.brokerKey = chosenKey;
         net.roomCode = roomCode;
         net.guests.clear();
         net.seatClaims = {};
@@ -1325,21 +1409,99 @@
         }
       }
 
+      function applyGuestSyncMessage(msg, roomCode) {
+        if (!msg || msg.type !== "SYNC") return;
+        if (net.synced && msg.ts && msg.ts < net.lastSyncTs) return;
+
+        const prevSeq = net.synced && state ? state.eventSeq : -1;
+        net.synced = true;
+        if (msg.ts) net.lastSyncTs = msg.ts;
+        clearTimeout(net.syncTimeout);
+
+        config.people = msg.config.people;
+        state = msg.state;
+        net.seatClaims = msg.seatClaims || {};
+        net.strictTurn = !!msg.strictTurn;
+        net.peerCount = msg.peerCount || 0;
+
+        net.mySeatIdx = null;
+        for (const [seat, cid] of Object.entries(net.seatClaims)) {
+          if (cid === net.myClientId) net.mySeatIdx = Number(seat);
+        }
+
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.mode === state.mode);
+        });
+
+        const isLiveEvent = !msg.ts || msg.ts >= net.joinedAt - 1500;
+        if (isLiveEvent && prevSeq !== -1 && state.eventSeq !== prevSeq) {
+          if (state.lastEventType === "reveal" || state.lastEventType === "amida") {
+            AudioFX.reveal();
+            Confetti.burst(window.innerWidth / 2, window.innerHeight * 0.4, 38);
+          } else if (state.lastEventType === "steal") {
+            AudioFX.steal();
+          } else if (state.lastEventType === "tick") {
+            AudioFX.tick();
+          }
+          if (isGameComplete()) AudioFX.finish();
+        }
+
+        setRoomBar(
+          "connected",
+          net.mySeatIdx !== null ? "已連線房間" : "已連線！請點擊左側名單認領你的名字",
+          roomCode,
+        );
+        updateRoomBarUI();
+        render();
+      }
+
       // Multiplayer Setup: Guest
       async function joinRoomAsGuest(rawCode) {
         const roomCode = rawCode.trim().toUpperCase();
-        const brokerKey = roomCode.startsWith("H-") ? "H" : "E";
-        const broker = MQTT_BROKERS[brokerKey];
+        const transport = roomCode.startsWith("N-")
+          ? "N"
+          : roomCode.startsWith("H-")
+            ? "H"
+            : "E";
 
         net.role = "guest";
+        net.transport = transport;
         net.roomCode = roomCode;
-        net.brokerKey = brokerKey;
         net.synced = false;
+        net.joinedAt = Date.now();
+        net.lastSyncTs = 0;
         net.myClientId = "gg-guest-" + Math.random().toString(36).slice(2, 10);
         applyRoleVisibility();
         setRoomBar("connecting", "正在連線到主持人房間…", roomCode);
         render();
 
+        clearTimeout(net.syncTimeout);
+        net.syncTimeout = setTimeout(() => {
+          if (!net.synced && net.role === "guest") {
+            setRoomBar(
+              "error",
+              "尚未收到主持人房間資料，請確認網址正確且主持人已開啟房間",
+              roomCode,
+            );
+          }
+        }, 7000);
+
+        if (transport === "N") {
+          net.es = ntfySubscribe(
+            ntfyStateTopic(roomCode),
+            "12h",
+            (msg) => applyGuestSyncMessage(msg, roomCode),
+            () => sendGuestAction({ type: "HELLO" }),
+            () => {
+              if (!net.synced) {
+                setRoomBar("connecting", "正在重連房間…", roomCode);
+              }
+            },
+          );
+          return;
+        }
+
+        const broker = MQTT_BROKERS[transport];
         try {
           await loadMqttJS();
         } catch (err) {
@@ -1367,17 +1529,6 @@
         client.subscribe(stateTopic(roomCode), { qos: 1 });
         sendGuestAction({ type: "HELLO" });
 
-        clearTimeout(net.syncTimeout);
-        net.syncTimeout = setTimeout(() => {
-          if (!net.synced && net.role === "guest") {
-            setRoomBar(
-              "error",
-              "尚未收到主持人房間資料，請確認網址正確且主持人已開啟房間",
-              roomCode,
-            );
-          }
-        }, 6500);
-
         client.on("reconnect", () => {
           setRoomBar("connecting", "連線中斷，正在自動重連…", roomCode);
         });
@@ -1389,53 +1540,19 @@
 
         client.on("message", (_topic, payload) => {
           try {
-            const msg = decodeMqttPayload(payload);
-            if (msg.type !== "SYNC") return;
-
-            const prevSeq = net.synced && state ? state.eventSeq : -1;
-            net.synced = true;
-            clearTimeout(net.syncTimeout);
-
-            config.people = msg.config.people;
-            state = msg.state;
-            net.seatClaims = msg.seatClaims || {};
-            net.strictTurn = !!msg.strictTurn;
-            net.peerCount = msg.peerCount || 0;
-
-            net.mySeatIdx = null;
-            for (const [seat, cid] of Object.entries(net.seatClaims)) {
-              if (cid === net.myClientId) net.mySeatIdx = Number(seat);
-            }
-
-            document.querySelectorAll(".tab-btn").forEach((b) => {
-              b.classList.toggle("active", b.dataset.mode === state.mode);
-            });
-
-            if (prevSeq !== -1 && state.eventSeq !== prevSeq) {
-              if (state.lastEventType === "reveal" || state.lastEventType === "amida") {
-                AudioFX.reveal();
-                Confetti.burst(window.innerWidth / 2, window.innerHeight * 0.4, 38);
-              } else if (state.lastEventType === "steal") {
-                AudioFX.steal();
-              } else if (state.lastEventType === "tick") {
-                AudioFX.tick();
-              }
-              if (isGameComplete()) AudioFX.finish();
-            }
-
-            setRoomBar(
-              "connected",
-              net.mySeatIdx !== null ? "已連線房間" : "已連線！請點擊左側名單認領你的名字",
-              roomCode,
-            );
-            updateRoomBarUI();
-            render();
+            applyGuestSyncMessage(decodeMqttPayload(payload), roomCode);
           } catch {}
         });
       }
 
       window.addEventListener("beforeunload", () => {
-        if (net.role === "guest" && net.client && net.client.connected) {
+        if (net.role !== "guest") return;
+        if (net.transport === "N" && navigator.sendBeacon) {
+          navigator.sendBeacon(
+            `https://ntfy.sh/${ntfyActionTopic(net.roomCode)}`,
+            JSON.stringify({ type: "BYE", clientId: net.myClientId }),
+          );
+        } else if (net.client && net.client.connected) {
           sendGuestAction({ type: "BYE" });
         }
       });
@@ -1443,6 +1560,11 @@
       function leaveRoom() {
         stopAutoReveal();
         clearTimeout(net.syncTimeout);
+        if (net.es) {
+          if (net.role === "guest") sendGuestAction({ type: "BYE" });
+          net.es.close();
+          net.es = null;
+        }
         if (net.client) {
           if (net.role === "guest" && net.client.connected) {
             sendGuestAction({ type: "BYE" });
@@ -1509,6 +1631,7 @@
       function getInviteUrl() {
         const url = new URL(location.href);
         url.hash = "";
+        url.searchParams.set("v", "22");
         url.searchParams.set("room", net.roomCode);
         return url.toString();
       }
@@ -1628,7 +1751,7 @@
           const conflict = state.rungs.some(
             (r) => Math.abs(r.col - col) <= 1 && Math.abs(r.y - normY) < 0.03,
           );
-          if (!conflict) state.rungs.push({ col, y: normY });
+          if (!conflict) state.rungs.push({ col, y: Math.round(normY * 1000) / 1000 });
         }
         state.eventSeq += 1;
         state.lastEventType = "tick";
@@ -2191,6 +2314,10 @@
         if (net.role !== "guest" || !net.roomCode) return;
         const code = net.roomCode;
         clearTimeout(net.syncTimeout);
+        if (net.es) {
+          net.es.close();
+          net.es = null;
+        }
         if (net.client) {
           net.client.end(true);
           net.client = null;
